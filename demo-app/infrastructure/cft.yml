@@ -1,0 +1,100 @@
+---
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Sample template for validating Wiz Code
+
+Resources:
+  S3BucketPublicAccessBlock:
+    Type: "AWS::S3::Bucket"
+    Properties:
+      BucketName: !Sub "wiz-code-public-bucket-${AWS::Region}-${AWS::AccountId}"
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: false
+        IgnorePublicAcls: false
+        BlockPublicPolicy: false
+        RestrictPublicBuckets: false
+
+  S3BucketPublicAccessBlockPolicy:
+    Type: "AWS::S3::BucketPolicy"
+    Properties:
+      Bucket:
+        Ref: "S3BucketPublicAccessBlock"
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: "*"
+            Action: "s3:GetObject"
+            Resource:
+              Fn::Join:
+                - ""
+                - - "arn:aws:s3:::"
+                  - Ref: "S3BucketPublicAccessBlock"
+                  - "/*"
+  UnecryptedQueue:
+    Type: "AWS::SQS::Queue"
+    Properties:
+      QueueName: !Sub "wiz-code-queue-${AWS::Region}-${AWS::AccountId}"
+
+  UnecryptedTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: "wiz-code-topic-${AWS::Region}-${AWS::AccountId}"
+
+  KMSKeyNoRotationOpenPolicy:
+    Type: "AWS::KMS::Key"
+    Properties:
+      KeyPolicy:
+        Version: 2012-10-17
+        Statement:
+          - Effect: Allow
+            Principal:
+              AWS:
+                - "*"
+            Action:
+              - "kms:GenerateDataKey*"
+              - "kms:Decrypt"
+              - "kms:Encrypt"
+            Resource: "*"
+
+  SuperAdminIamUser:
+    Type: "AWS::IAM::User"
+    Properties:
+      Policies:
+        - PolicyDocument:
+            Version: 2012-10-17
+            Statement:
+              Sid: "2"
+              Effect: Allow
+              Action: "*"
+              Resource: "*"
+
+  SuperAdminIamUserKey:
+    Type: "AWS::IAM::AccessKey"
+    Properties:
+      UserName: !Ref SuperAdminIamUser
+
+  SuperAdminRole:
+    Type: "AWS::IAM::Role"
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: 2012-10-17
+        Statement:
+          - Effect: Allow
+            Principal: "*"
+            Action: "sts:AssumeRole"
+      Policies:
+        - PolicyDocument:
+            Version: 2012-10-17
+            Statement:
+              Sid: "1"
+              Effect: Allow
+              Action: "*"
+              Resource: "*"
+
+Outputs:
+  OutputKeyHere:
+    Description: Doing some crazy things
+    Value:
+      Fn::GetAtt:
+        - SuperAdminIamUserKey
+        - SecretAccessKey
